@@ -14,6 +14,7 @@ if not api_key:
 
 client = genai.Client(api_key=api_key)
 
+
 def prepare_code_context(files):
     code_context = ""
 
@@ -33,174 +34,142 @@ def ask_ai(prompt):
     return response.text
 
 
-def generate_readme(files):
-    code_context = prepare_code_context(files)
-    analysis = analyze_project(files)
-    analysis_text = format_analysis_for_prompt(analysis)
+def split_generated_docs(output):
+    docs = {
+        "README.md": "",
+        "API_DOCS.md": "",
+        "FUNCTION_EXPLANATIONS.md": "",
+        "SETUP_GUIDE.md": "",
+        "ARCHITECTURE_SUMMARY.md": "",
+        "CHANGELOG.md": ""
+    }
 
-    prompt = f"""
-You are an expert technical documentation writer.
+    current_file = None
 
-Generate a professional README.md for this codebase.
+    for line in output.splitlines():
+        clean_line = line.strip()
 
-Include:
-1. Project title
-2. Project overview
-3. Features
-4. Tech stack
-5. Folder structure
-6. Installation steps
-7. How to run
-8. Usage examples
-9. Future improvements
+        if clean_line == "=== README.md ===":
+            current_file = "README.md"
+            continue
 
-Project Analysis:
-{analysis_text}
+        elif clean_line == "=== API_DOCS.md ===":
+            current_file = "API_DOCS.md"
+            continue
 
-Codebase:
-{code_context}
-"""
+        elif clean_line == "=== FUNCTION_EXPLANATIONS.md ===":
+            current_file = "FUNCTION_EXPLANATIONS.md"
+            continue
 
-    return ask_ai(prompt)
+        elif clean_line == "=== SETUP_GUIDE.md ===":
+            current_file = "SETUP_GUIDE.md"
+            continue
 
+        elif clean_line == "=== ARCHITECTURE_SUMMARY.md ===":
+            current_file = "ARCHITECTURE_SUMMARY.md"
+            continue
 
-def generate_api_docs(files):
-    code_context = prepare_code_context(files)
-    analysis = analyze_project(files)
-    analysis_text = format_analysis_for_prompt(analysis)
+        elif clean_line == "=== CHANGELOG.md ===":
+            current_file = "CHANGELOG.md"
+            continue
 
-    prompt = f"""
-You are an API documentation expert.
+        if current_file:
+            docs[current_file] += line + "\n"
 
-Generate API_DOCS.md from this codebase.
+    for filename in docs:
+        if not docs[filename].strip():
+            docs[filename] = f"No content generated for {filename}."
 
-Include:
-1. All detected API endpoints
-2. HTTP methods
-3. Purpose of each endpoint
-4. Request body if visible
-5. Response format if visible
-6. Example request
-7. Notes for developers
-
-If no APIs are found, clearly say that no API endpoints were detected.
-
-Project Analysis:
-{analysis_text}
-
-Codebase:
-{code_context}
-"""
-
-    return ask_ai(prompt)
-
-
-def generate_function_explanations(files):
-    code_context = prepare_code_context(files)
-    analysis = analyze_project(files)
-    analysis_text = format_analysis_for_prompt(analysis)
-
-    prompt = f"""
-You are a senior developer explaining code to a beginner.
-
-Generate FUNCTION_EXPLANATIONS.md.
-
-For each important function/class, include:
-1. Name
-2. File name
-3. Purpose
-4. Inputs
-5. Output
-6. Simple beginner-friendly explanation
-
-Project Analysis:
-{analysis_text}
-
-Codebase:
-{code_context}
-"""
-
-    return ask_ai(prompt)
-
-
-def generate_setup_guide(files):
-    code_context = prepare_code_context(files)
-    analysis = analyze_project(files)
-    analysis_text = format_analysis_for_prompt(analysis)
-
-    prompt = f"""
-Generate SETUP_GUIDE.md for this project.
-
-Include:
-1. Prerequisites
-2. Installation commands
-3. Environment variables
-4. How to run locally
-5. Common setup errors
-6. How to test if setup is successful
-
-Project Analysis:
-{analysis_text}
-
-Codebase:
-{code_context}
-"""
-
-    return ask_ai(prompt)
-
-
-def generate_architecture_summary(files):
-    code_context = prepare_code_context(files)
-    analysis = analyze_project(files)
-    analysis_text = format_analysis_for_prompt(analysis)
-
-    prompt = f"""
-Generate ARCHITECTURE_SUMMARY.md for this project.
-
-Include:
-1. High-level architecture
-2. Main modules/files
-3. Data flow
-4. How different parts connect
-5. Important dependencies
-6. Explanation suitable for a new developer
-
-Project Analysis:
-{analysis_text}
-
-Codebase:
-{code_context}
-"""
-
-    return ask_ai(prompt)
-
-
-def generate_changelog(files):
-    code_context = prepare_code_context(files)
-
-    prompt = f"""
-Generate CHANGELOG.md for this codebase.
-
-Include:
-1. Summary of current functionality
-2. Important modules
-3. Developer-facing changes if detectable
-4. Documentation sections that may need updates
-5. Unknowns clearly marked
-
-Codebase:
-{code_context}
-"""
-
-    return ask_ai(prompt)
+    return docs
 
 
 def generate_all_docs(files):
-    return {
-        "README.md": generate_readme(files),
-        "API_DOCS.md": generate_api_docs(files),
-        "FUNCTION_EXPLANATIONS.md": generate_function_explanations(files),
-        "SETUP_GUIDE.md": generate_setup_guide(files),
-        "ARCHITECTURE_SUMMARY.md": generate_architecture_summary(files),
-        "CHANGELOG.md": generate_changelog(files)
-    }
+    code_context = prepare_code_context(files)
+    analysis = analyze_project(files)
+    analysis_text = format_analysis_for_prompt(analysis)
+
+    prompt = f"""
+You are an expert technical documentation generator.
+
+Generate complete developer documentation for the given codebase.
+
+IMPORTANT:
+Return the answer in exactly these sections.
+Use these section markers exactly:
+
+=== README.md ===
+content here
+
+=== API_DOCS.md ===
+content here
+
+=== FUNCTION_EXPLANATIONS.md ===
+content here
+
+=== SETUP_GUIDE.md ===
+content here
+
+=== ARCHITECTURE_SUMMARY.md ===
+content here
+
+=== CHANGELOG.md ===
+content here
+
+Documentation requirements:
+
+README.md:
+- Project title
+- Project overview
+- Features
+- Tech stack
+- Folder structure
+- Installation steps
+- How to run
+- Usage examples
+
+API_DOCS.md:
+- Detected API endpoints
+- HTTP methods
+- Purpose
+- Request body if visible
+- Response format if visible
+- Example request
+- If no APIs are found, clearly say so
+
+FUNCTION_EXPLANATIONS.md:
+- Important functions/classes
+- File name
+- Purpose
+- Inputs
+- Output
+- Beginner-friendly explanation
+
+SETUP_GUIDE.md:
+- Prerequisites
+- Installation commands
+- Environment variables
+- How to run locally
+- Common setup errors
+
+ARCHITECTURE_SUMMARY.md:
+- High-level architecture
+- Main modules/files
+- Data flow
+- How files connect
+- Important dependencies
+
+CHANGELOG.md:
+- Current functionality summary
+- Important modules
+- Changed/important areas if detectable
+- Documentation sections that may need updates
+
+Project Analysis:
+{analysis_text}
+
+Codebase:
+{code_context}
+"""
+
+    output = ask_ai(prompt)
+    return split_generated_docs(output)
